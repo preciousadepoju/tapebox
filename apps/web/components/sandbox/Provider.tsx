@@ -1,5 +1,7 @@
 'use client';
 
+import { faucetRetryAfterMs, formatWait, recordFaucetHit } from '@/lib/faucet/client-limit';
+import { FAUCET_DRIP } from '@/lib/faucet/config';
 import { createForkSandbox } from '@/lib/sandbox/fork';
 import { createMockSandbox } from '@/lib/sandbox/mock';
 import type { Sandbox, SandboxBalances, SandboxMode } from '@/lib/sandbox/types';
@@ -69,8 +71,22 @@ export function SandboxProvider({ mode, children }: { mode: SandboxMode; childre
   const [version, setVersion] = useState(0);
   const [injected, setInjected] = useState<InjectedInfo[]>([]);
 
+  const limitsRef = useRef({ addressLimit: 1, addressWindowMs: 6 * 3600 * 1000 });
+
   useEffect(() => setWallet(loadBurner(true)), []);
   useEffect(() => discoverWallets(setInjected), []);
+  useEffect(() => {
+    fetch('/api/faucet')
+      .then((r) => r.json())
+      .then((j: { addressLimit?: number; addressWindowSeconds?: number }) => {
+        if (typeof j.addressLimit === 'number' && typeof j.addressWindowSeconds === 'number')
+          limitsRef.current = {
+            addressLimit: j.addressLimit,
+            addressWindowMs: j.addressWindowSeconds * 1000,
+          };
+      })
+      .catch(() => {});
+  }, []);
 
   const account = wallet?.address ?? null;
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
@@ -94,6 +110,18 @@ export function SandboxProvider({ mode, children }: { mode: SandboxMode; childre
 
   const requestFaucet = useCallback(async (): Promise<FaucetResult> => {
     if (!account) throw new Error('no account yet');
+    // Mock mode is browser-authoritative: enforce the limit client-side (persisted across refresh)
+    // and credit the in-browser sandbox. The server limiter is per-instance and resets on serverless.
+    if (mode === 'mock') {
+      const { addressLimit, addressWindowMs } = limitsRef.current;
+      const wait = faucetRetryAfterMs(account, addressLimit, addressWindowMs);
+      if (wait > 0)
+        throw new Error(`This address was funded recently. Try again in ${formatWait(wait)}.`);
+      recordFaucetHit(account, addressWindowMs);
+      sdk.credit?.(account);
+      refresh();
+      return { okb: FAUCET_DRIP.okb, nand: FAUCET_DRIP.nand, latch: FAUCET_DRIP.latch };
+    }
     const res = await fetch('/api/faucet', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -116,7 +144,7 @@ export function SandboxProvider({ mode, children }: { mode: SandboxMode; childre
     }
     refresh();
     return { okb: body.okb ?? '0', nand: body.nand ?? '0', latch: body.latch ?? '0' };
-  }, [account, sdk, refresh]);
+  }, [account, mode, sdk, refresh]);
 
   const newBurner = useCallback(() => {
     providerRef.current = null;

@@ -123,7 +123,7 @@ export function RunPanel({
         </span>
         {balances && (
           <span className="text-xs text-muted">
-            (you have {balances.nand} · {balances.latch})
+            (you have {balances.nand} NAND · {balances.latch} LATCH · {balances.okb} OKB)
           </span>
         )}
         {compiled && compiled.extra > 0 && (
