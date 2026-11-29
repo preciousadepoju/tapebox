@@ -1,4 +1,5 @@
 import { createMockSandbox } from '@/lib/sandbox/mock';
+import { compile, parse } from '@/lib/tnl';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 /**
@@ -70,5 +71,16 @@ describe('mock sandbox persistence (survives a refresh)', () => {
     const fresh = createMockSandbox(0);
     const b = await fresh.balances(ADDR);
     expect(b.nand).toBe(0);
+  });
+
+  it('stores the netlist source on taped-out chips so they can be reopened', async () => {
+    const src = 'input a b\nnand y a b\noutput y';
+    const compiled = compile(parse(src));
+    const s = createMockSandbox(0);
+    s.credit?.(ADDR);
+    await s.tapeOut({ compiled, account: ADDR, wallet: null, name: 'nand', source: src });
+    expect((await s.chips(ADDR))[0]?.source).toBe(src);
+    // The source survives a refresh too, so the Explorer can reopen and run it.
+    expect((await createMockSandbox(0).chips(ADDR))[0]?.source).toBe(src);
   });
 });
