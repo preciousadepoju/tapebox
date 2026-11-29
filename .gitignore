@@ -5,5 +5,8 @@ dist/
 .env
 .env.*
 !.env.example
-# anvil state dumps are large; publish them as release assets instead
+# anvil state dumps are large; publish them as release assets instead.
+# Exception: the canonical fork snapshot is committed so CI can boot anvil
+# offline and run a real on-chain tape-out (see .github/workflows/ci.yml).
 state/*.json
+!state/xlayer-fork.json
