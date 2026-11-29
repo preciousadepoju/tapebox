@@ -33,7 +33,11 @@ export function ReportsPage() {
       setReport(r.report);
       setError(null);
       setSource(from);
-    } else setError(`Not a valid tapebox report: ${r.error}`);
+    } else {
+      // The raw schema error is useful to devs but cryptic to users; log it, show a friendly line.
+      console.warn('invalid tapebox report:', r.error);
+      setError(`${from} isn't a tapebox test report. Generate one with "tapebox test --json".`);
+    }
   }, []);
 
   const load = useCallback(
@@ -58,7 +62,7 @@ export function ReportsPage() {
     try {
       accept(JSON.parse(await f.text()), f.name);
     } catch {
-      setError(`${f.name} is not JSON`);
+      setError(`${f.name} isn't valid JSON.`);
     }
   };
 
@@ -94,7 +98,12 @@ export function ReportsPage() {
           </Button>
         </div>
       </div>
-      {error && <p className="text-danger text-sm">{error}</p>}
+      {error && (
+        <p className="text-danger text-sm">
+          {error}
+          {report && <span className="text-muted"> Still showing {source} below.</span>}
+        </p>
+      )}
       {report && (
         <>
           <Card className="flex flex-wrap items-center gap-x-8 gap-y-3 p-4 text-sm">
