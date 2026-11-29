@@ -65,6 +65,10 @@ jobs:
           cache: pnpm
 
       - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          # Pin to the anvil that produced state/xlayer-fork.json — the state
+          # dump format is version-specific, so a newer anvil fails to load it.
+          version: v1.5.1
 
       - name: Install
         run: pnpm install --frozen-lockfile
