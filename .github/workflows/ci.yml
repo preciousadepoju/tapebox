@@ -45,3 +45,52 @@ jobs:
           name: tapebox-results
           path: packages/cli/results.xml
           if-no-files-found: ignore
+
+  # Proves the real on-chain write path: boot anvil from the committed snapshot
+  # (offline, no upstream RPC) and run a genuine tapeout + eval against the
+  # actual TapeOut contracts. Catches regressions the mock tests cannot.
+  fork:
+    name: on-chain tape-out (fork)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          # Pin to the anvil that produced state/xlayer-fork.json — the state
+          # dump format is version-specific, so a newer anvil fails to load it.
+          version: v1.5.1
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Boot anvil from the committed snapshot (offline, no upstream)
+        run: |
+          anvil --load-state state/xlayer-fork.json --chain-id 196 \
+            --host 127.0.0.1 --port 8545 --base-fee 0 --gas-price 0 > anvil.log 2>&1 &
+          for i in $(seq 1 30); do
+            if cast chain-id --rpc-url http://127.0.0.1:8545 >/dev/null 2>&1; then
+              echo "anvil ready (chain $(cast chain-id --rpc-url http://127.0.0.1:8545))"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "anvil did not become ready" >&2
+          cat anvil.log >&2 || true
+          exit 1
+
+      - name: Real tape-out + eval on the fork
+        run: pnpm --filter @tapebox/fork spike -- --rpc http://127.0.0.1:8545
+
+      - name: anvil log (on failure)
+        if: failure()
+        run: cat anvil.log || true

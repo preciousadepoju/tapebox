@@ -117,19 +117,18 @@ await wallet.writeContract({
         <p>
           Put truth tables and beat sequences in{' '}
           <code className="font-mono">tapebox.config.ts</code> and run{' '}
-          <code className="font-mono">npx @zevbuilds/tapebox test</code>. The GitHub Action runs the
-          same thing on every pull request, and <A href="/app/reports">Reports</A> renders its JSON
-          output.
+          <code className="font-mono">npx @zevbuilds/tapebox test</code>. The same command runs in
+          CI on every pull request, and <A href="/app/reports">Reports</A> renders its JSON output.
         </p>
         <Code>{`
 # .github/workflows/chips.yml
-- uses: tapebox/action@v1
+- run: npx @zevbuilds/tapebox test --junit results.xml
 `}</Code>
       </Step>
 
       <footer className="border-line border-t pt-6 text-muted text-sm">
-        The hosted sandbox resets every night from a fresh snapshot. Need a private fork for your
-        team? Run <code className="font-mono">pnpm tapebox up</code> or ask in the event Telegram.
+        Nothing here touches mainnet and sandbox tokens have no value. Want your own fork with free
+        tokens? Run <code className="font-mono">pnpm tapebox up</code> for a local one.
       </footer>
     </article>
   );
