@@ -64,7 +64,7 @@ export function Button({
       type={type}
       className={cn(
         'inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition',
-        'disabled:cursor-not-allowed disabled:opacity-50',
+        'disabled:cursor-not-allowed disabled:bg-panel-2 disabled:text-muted disabled:hover:brightness-100',
         variants[variant],
         className,
       )}

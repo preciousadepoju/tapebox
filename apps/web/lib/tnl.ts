@@ -103,7 +103,8 @@ export function parse(source: string): Parsed {
 
   for (const g of gates) {
     for (const i of g.ins) {
-      if (!driven.has(i)) errors.push({ line: g.line, message: `"${i}" is never driven` });
+      if (!driven.has(i))
+        errors.push({ line: g.line, message: `"${i}" isn't an input or a gate output` });
     }
   }
   const seenOut = new Set<string>();
@@ -111,7 +112,7 @@ export function parse(source: string): Parsed {
     if (!driven.has(o)) {
       const line =
         lines.findIndex((l) => /^\s*output\b/i.test(l) && l.split(/\s+/).includes(o)) + 1;
-      errors.push({ line, message: `output "${o}" is never driven` });
+      errors.push({ line, message: `output "${o}" isn't produced by any gate` });
     }
     if (seenOut.has(o)) errors.push({ line: 0, message: `output "${o}" is listed twice` });
     seenOut.add(o);

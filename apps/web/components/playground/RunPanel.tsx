@@ -99,6 +99,11 @@ export function RunPanel({
       if (!chip || !account) return;
       const r = await sdk.step({ circuitId: chip.id, compiled: chip.compiled, inputs, state });
       setState(r.state);
+      // Record every input by name (0 or 1), not just the ones toggled on, so a beat with t=0
+      // shows "t=0" instead of a blank "in" column.
+      const shownInputs: Bits = Object.fromEntries(
+        chip.compiled.inputs.map((n) => [n, Boolean(inputs[n])]),
+      );
       setBeats((prev) => {
         const beat = (prev[0]?.beat ?? 0) + 1;
         sdk.log({
@@ -108,7 +113,7 @@ export function RunPanel({
           summary: `chip #${chip.id} beat ${beat}`,
         });
         return [
-          { beat, inputs: { ...inputs }, outputs: r.outputs, key: `${beat}-${Date.now()}` },
+          { beat, inputs: shownInputs, outputs: r.outputs, key: `${beat}-${Date.now()}` },
           ...prev,
         ].slice(0, 20);
       });
@@ -116,25 +121,29 @@ export function RunPanel({
 
   return (
     <div className="space-y-4 p-4 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-muted">Cost:</span>
-        <span className="font-mono">
-          {cost.nand} NAND · {cost.latch} LATCH · 0.0013 OKB
-        </span>
-        {balances && (
-          <span className="text-xs text-muted">
-            (you have {balances.nand} NAND · {balances.latch} LATCH · {balances.okb} OKB)
+      {compiled ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-muted">Cost:</span>
+          <span className="font-mono">
+            {cost.nand} NAND · {cost.latch} LATCH · 0.0013 OKB
           </span>
-        )}
-        {compiled && compiled.extra > 0 && (
-          <span
-            className="text-xs text-muted"
-            title="Enables become a 4-NAND mux; outputs that are not the last gates get a 2-NAND buffer"
-          >
-            includes {compiled.extra} routing NAND
-          </span>
-        )}
-      </div>
+          {balances && (
+            <span className="text-xs text-muted">
+              (you have {balances.nand} NAND · {balances.latch} LATCH · {balances.okb} OKB)
+            </span>
+          )}
+          {compiled.extra > 0 && (
+            <span
+              className="text-xs text-muted"
+              title="Enables become a 4-NAND mux; outputs that are not the last gates get a 2-NAND buffer"
+            >
+              includes {compiled.extra} routing NAND
+            </span>
+          )}
+        </div>
+      ) : (
+        <p className="text-xs text-muted">Fix the netlist errors above to tape out.</p>
+      )}
 
       {short_ ? (
         <Button
@@ -148,14 +157,26 @@ export function RunPanel({
           {busy === 'faucet' ? 'Funding…' : 'Get free transistors first'}
         </Button>
       ) : (
-        <Button onClick={tapeOut} disabled={busy !== null || !compiled || !account}>
+        <Button
+          onClick={tapeOut}
+          disabled={busy !== null || !compiled || !account}
+          title={
+            !compiled
+              ? 'Fix the netlist errors above to tape out.'
+              : !account
+                ? 'Setting up your sandbox wallet…'
+                : undefined
+          }
+        >
           {busy === 'tapeOut'
             ? 'Taping out…'
-            : chip
-              ? stale
-                ? 'Tape out new version'
-                : 'Tape out again'
-              : 'Tape out on the sandbox'}
+            : !compiled
+              ? 'Fix errors to tape out'
+              : chip
+                ? stale
+                  ? 'Tape out new version'
+                  : 'Tape out again'
+                : 'Tape out on the sandbox'}
         </Button>
       )}
 
