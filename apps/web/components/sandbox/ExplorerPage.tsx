@@ -4,6 +4,7 @@ import { publicClient } from '@/lib/chain';
 import type { Activity, Chip } from '@/lib/sandbox/types';
 import { useEffect, useState } from 'react';
 import type { Block } from 'viem';
+import { ChipDetail } from './ChipDetail';
 import { useSandbox } from './Provider';
 import { Card, CardHead, Tag, cn, short, timeAgo } from './ui';
 
@@ -77,6 +78,7 @@ function ForkBlocks() {
 export function ExplorerPage() {
   const { sdk, account, mode, version } = useSandbox();
   const [mine, setMine] = useState(false);
+  const [selected, setSelected] = useState<Chip | null>(null);
   const { data: activity = [] } = usePoll<Activity[]>(() => sdk.activity(100), 2500, [
     sdk,
     version,
@@ -136,7 +138,20 @@ export function ExplorerPage() {
                         <Tag className={cn(KIND_STYLE[a.kind])}>{a.kind}</Tag>
                       </td>
                       <td className="px-4 py-2 text-muted" title={a.txHash}>
-                        {a.txHash.startsWith('0x') ? short(a.txHash, 8, 4) : 'read call'}
+                        {a.txHash.startsWith('0x') ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void navigator.clipboard?.writeText(a.txHash).catch(() => {})
+                            }
+                            className="hover:text-ink"
+                            title="click to copy"
+                          >
+                            {short(a.txHash, 8, 4)}
+                          </button>
+                        ) : (
+                          'read call'
+                        )}
                       </td>
                       <td className="px-4 py-2 text-muted" title={a.from}>
                         {short(a.from)}
@@ -158,22 +173,29 @@ export function ExplorerPage() {
             ) : (
               <ul className="max-h-[480px] divide-y divide-line overflow-auto">
                 {chips.map((c) => (
-                  <li key={c.circuitId} className="px-4 py-2.5">
-                    <div className="flex justify-between text-sm">
-                      <span>{c.name}</span>
-                      <span className="font-mono text-muted text-xs">
-                        {c.blockNumber !== undefined ? `block ${String(c.blockNumber)}` : ''}
-                      </span>
-                    </div>
-                    <div className="font-mono text-muted text-xs">
-                      id {c.circuitId} · by {short(c.owner)}
-                    </div>
-                    {c.gates !== undefined && (
-                      <div className="font-mono text-muted text-xs">
-                        {c.inputs}→{c.outputs} · {c.gates} gates
-                        {c.latches ? ` · ${c.latches} latch` : ''}
+                  <li key={c.circuitId}>
+                    <button
+                      type="button"
+                      onClick={() => setSelected(c)}
+                      className="w-full px-4 py-2.5 text-left hover:bg-panel-2"
+                      title="Open chip: netlist + eval/step"
+                    >
+                      <div className="flex justify-between text-sm">
+                        <span>{c.name}</span>
+                        <span className="font-mono text-muted text-xs">
+                          {c.blockNumber !== undefined ? `block ${String(c.blockNumber)}` : ''}
+                        </span>
                       </div>
-                    )}
+                      <div className="font-mono text-muted text-xs">
+                        id {c.circuitId} · by {short(c.owner)}
+                      </div>
+                      {c.gates !== undefined && (
+                        <div className="font-mono text-muted text-xs">
+                          {c.inputs}→{c.outputs} · {c.gates} gates
+                          {c.latches ? ` · ${c.latches} latch` : ''}
+                        </div>
+                      )}
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -187,6 +209,7 @@ export function ExplorerPage() {
           )}
         </div>
       </div>
+      {selected && <ChipDetail chip={selected} onClose={() => setSelected(null)} />}
     </div>
   );
 }

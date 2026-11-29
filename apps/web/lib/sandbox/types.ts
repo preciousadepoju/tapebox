@@ -22,6 +22,8 @@ export interface Chip {
   outputs?: number;
   latches?: number;
   gates?: number;
+  /** The netlist source it was taped out from (mock only), so it can be reopened and run. */
+  source?: string;
 }
 
 export type ActivityKind = 'faucet' | 'tapeOut' | 'step';
@@ -40,6 +42,8 @@ export interface TapeOutArgs {
   name?: string;
   account: Address;
   wallet: WalletClient | null;
+  /** Original netlist source, stored with the chip (mock) so it can be reopened later. */
+  source?: string;
 }
 
 export interface Sandbox {

@@ -147,7 +147,7 @@ export function createMockSandbox(latencyMs = 250): Sandbox {
         latch: a.latch,
       };
     },
-    async tapeOut({ compiled, account, name }) {
+    async tapeOut({ compiled, account, name, source }) {
       await wait();
       const a = acct(account);
       const { nand, latch } = compiled.cost;
@@ -176,6 +176,7 @@ export function createMockSandbox(latencyMs = 250): Sandbox {
         createdAt: Date.now(),
         blockNumber,
         txHash,
+        source,
         gates_: compiled.circuit,
       });
       save();

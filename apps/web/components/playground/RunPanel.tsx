@@ -73,7 +73,7 @@ export function RunPanel({
     run('tapeOut', async () => {
       if (!account || !compiled) throw new Error('no account yet');
       await assertSafeToSend();
-      const r = await sdk.tapeOut({ compiled, account, wallet: wallet?.client ?? null });
+      const r = await sdk.tapeOut({ compiled, account, wallet: wallet?.client ?? null, source });
       setChip({ id: r.circuitId, source, txHash: r.txHash, compiled, parsed: netlist });
       setBeats([]);
       setState({});
