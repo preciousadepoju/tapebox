@@ -16,10 +16,10 @@ describe('text netlist parser', () => {
   it('reports useful errors with line numbers', () => {
     const p = parse('input a\nnand y a z\nfoo\nnand y a a\noutput y q');
     const msgs = p.errors.map((e) => `${e.line}:${e.message}`);
-    expect(msgs).toContain('2:"z" is never driven');
+    expect(msgs).toContain('2:"z" isn\'t an input or a gate output');
     expect(msgs.some((m) => m.startsWith('3:unknown statement'))).toBe(true);
     expect(msgs).toContain('4:"y" is already driven on line 2');
-    expect(msgs.some((m) => m.includes('output "q" is never driven'))).toBe(true);
+    expect(msgs.some((m) => m.includes('output "q" isn\'t produced by any gate'))).toBe(true);
   });
 
   it('rejects combinational loops', () => {
