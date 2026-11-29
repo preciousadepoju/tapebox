@@ -99,6 +99,11 @@ export function RunPanel({
       if (!chip || !account) return;
       const r = await sdk.step({ circuitId: chip.id, compiled: chip.compiled, inputs, state });
       setState(r.state);
+      // Record every input by name (0 or 1), not just the ones toggled on, so a beat with t=0
+      // shows "t=0" instead of a blank "in" column.
+      const shownInputs: Bits = Object.fromEntries(
+        chip.compiled.inputs.map((n) => [n, Boolean(inputs[n])]),
+      );
       setBeats((prev) => {
         const beat = (prev[0]?.beat ?? 0) + 1;
         sdk.log({
@@ -108,7 +113,7 @@ export function RunPanel({
           summary: `chip #${chip.id} beat ${beat}`,
         });
         return [
-          { beat, inputs: { ...inputs }, outputs: r.outputs, key: `${beat}-${Date.now()}` },
+          { beat, inputs: shownInputs, outputs: r.outputs, key: `${beat}-${Date.now()}` },
           ...prev,
         ].slice(0, 20);
       });
