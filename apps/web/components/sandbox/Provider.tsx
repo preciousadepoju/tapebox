@@ -32,6 +32,16 @@ export interface FaucetResult {
   latch: string;
 }
 
+/** Thrown when the faucet is on cooldown. Carries the remaining wait so the UI can tick it down. */
+export class FaucetCooldownError extends Error {
+  readonly retryAfterMs: number;
+  constructor(retryAfterMs: number, message: string) {
+    super(message);
+    this.name = 'FaucetCooldownError';
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
 interface SandboxContext {
   mode: SandboxMode;
   sdk: Sandbox;
@@ -116,7 +126,10 @@ export function SandboxProvider({ mode, children }: { mode: SandboxMode; childre
       const { addressLimit, addressWindowMs } = limitsRef.current;
       const wait = faucetRetryAfterMs(account, addressLimit, addressWindowMs);
       if (wait > 0)
-        throw new Error(`This address was funded recently. Try again in ${formatWait(wait)}.`);
+        throw new FaucetCooldownError(
+          wait,
+          `This address was funded recently. Try again in ${formatWait(wait)}.`,
+        );
       recordFaucetHit(account, addressWindowMs);
       sdk.credit?.(account);
       refresh();
@@ -131,8 +144,14 @@ export function SandboxProvider({ mode, children }: { mode: SandboxMode; childre
       ok?: boolean;
       error?: string;
       mock?: boolean;
+      retryAfterSeconds?: number;
     } & Partial<FaucetResult>;
-    if (!res.ok || !body.ok) throw new Error(body.error ?? `faucet failed (${res.status})`);
+    if (!res.ok || !body.ok) {
+      const msg = body.error ?? `faucet failed (${res.status})`;
+      if (res.status === 429 && typeof body.retryAfterSeconds === 'number')
+        throw new FaucetCooldownError(body.retryAfterSeconds * 1000, msg);
+      throw new Error(msg);
+    }
     if (sdk.credit) sdk.credit(account);
     else {
       sdk.log({

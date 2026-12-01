@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { useSandbox } from './Provider';
+import { FaucetCooldownError, useSandbox } from './Provider';
 import { Button, Card, CardHead } from './ui';
 
 interface FaucetInfo {
@@ -18,11 +18,24 @@ function every(seconds: number) {
   return `${seconds} seconds`;
 }
 
+/** Live countdown, e.g. "5:59:58", "12:30", "0:09". */
+function hms(ms: number) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
 export function FaucetPage() {
   const { mode, account, usingBurner, balances, requestFaucet, newBurner } = useSandbox();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [info, setInfo] = useState<FaucetInfo | null>(null);
+  // When the faucet is on cooldown: the epoch ms it frees up, plus a ticking `now` to re-render.
+  const [cooldownUntil, setCooldownUntil] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     fetch('/api/faucet')
@@ -30,6 +43,24 @@ export function FaucetPage() {
       .then((j: FaucetInfo) => setInfo(j))
       .catch(() => setInfo(null));
   }, []);
+
+  // Tick once a second while a cooldown is active; stop (and clear) when it elapses.
+  useEffect(() => {
+    if (cooldownUntil === null) return;
+    const id = window.setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      if (t >= cooldownUntil) setCooldownUntil(null);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [cooldownUntil]);
+
+  // A new account (new burner) has its own limit, so drop any cooldown shown for the old one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset the cooldown when account changes
+  useEffect(() => setCooldownUntil(null), [account]);
+
+  const remainingMs = cooldownUntil === null ? 0 : Math.max(0, cooldownUntil - now);
+  const onCooldown = remainingMs > 0;
 
   const drip = async () => {
     setBusy(true);
@@ -44,7 +75,13 @@ export function FaucetPage() {
             : `Sent. You now hold ${r.nand} NAND and ${r.latch} LATCH.`,
       });
     } catch (e) {
-      setMsg({ ok: false, text: e instanceof Error ? e.message : 'faucet failed' });
+      if (e instanceof FaucetCooldownError) {
+        setCooldownUntil(Date.now() + e.retryAfterMs);
+        setNow(Date.now());
+        setMsg(null); // the live countdown below replaces the one-shot message
+      } else {
+        setMsg({ ok: false, text: e instanceof Error ? e.message : 'faucet failed' });
+      }
     } finally {
       setBusy(false);
     }
@@ -80,8 +117,12 @@ export function FaucetPage() {
             ))}
           </div>
           <div className="flex items-center gap-3">
-            <Button onClick={drip} disabled={!account || busy}>
-              {busy ? 'Sending…' : 'Get test transistors'}
+            <Button onClick={drip} disabled={!account || busy || onCooldown}>
+              {busy
+                ? 'Sending…'
+                : onCooldown
+                  ? `Try again in ${hms(remainingMs)}`
+                  : 'Get test transistors'}
             </Button>
             {balances && balances.nand > 0 && (
               <Link href="/app/playground" className="text-accent text-sm hover:underline">
@@ -94,8 +135,16 @@ export function FaucetPage() {
               </Button>
             )}
           </div>
-          {msg && (
-            <p className={msg.ok ? 'text-accent text-sm' : 'text-danger text-sm'}>{msg.text}</p>
+          {onCooldown ? (
+            <p className="text-muted text-sm">
+              This address was funded recently. Next drip in{' '}
+              <span className="font-mono text-ink tabular-nums">{hms(remainingMs)}</span>.
+              {usingBurner && ' Or spin up a new burner for a fresh allowance.'}
+            </p>
+          ) : (
+            msg && (
+              <p className={msg.ok ? 'text-accent text-sm' : 'text-danger text-sm'}>{msg.text}</p>
+            )
           )}
         </div>
       </Card>

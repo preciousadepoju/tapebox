@@ -1,25 +1,37 @@
 /**
  * In-memory sliding-window limiter. Good for one long-running server (or one serverless instance);
  * swap `store` for Redis/Upstash if the faucet ever runs on many instances at once.
+ *
+ * The limit and window can be re-applied at runtime with `configure()` so a changed env var (in dev,
+ * or a redeploy that reuses a warm instance) is honored exactly instead of the value frozen at the
+ * first request. Recorded hits are kept across a reconfigure.
  */
 export class SlidingWindowLimiter {
   private readonly hits = new Map<string, number[]>();
+  private limit: number;
+  private windowMs: number;
+  private readonly nowFn?: () => number;
+  private readonly maxKeys: number;
 
-  constructor(
-    private readonly opts: {
-      limit: number;
-      windowMs: number;
-      now?: () => number;
-      maxKeys?: number;
-    },
-  ) {}
+  constructor(opts: { limit: number; windowMs: number; now?: () => number; maxKeys?: number }) {
+    this.limit = opts.limit;
+    this.windowMs = opts.windowMs;
+    this.nowFn = opts.now;
+    this.maxKeys = opts.maxKeys ?? 100_000;
+  }
+
+  /** Re-apply the limit/window in place, keeping recorded hits. Lets env changes take effect. */
+  configure(opts: { limit: number; windowMs: number }) {
+    this.limit = opts.limit;
+    this.windowMs = opts.windowMs;
+  }
 
   private now() {
-    return this.opts.now ? this.opts.now() : Date.now();
+    return this.nowFn ? this.nowFn() : Date.now();
   }
 
   private recent(key: string, t: number) {
-    const list = (this.hits.get(key) ?? []).filter((at) => t - at < this.opts.windowMs);
+    const list = (this.hits.get(key) ?? []).filter((at) => t - at < this.windowMs);
     if (list.length) this.hits.set(key, list);
     else this.hits.delete(key);
     return list;
@@ -29,9 +41,9 @@ export class SlidingWindowLimiter {
   retryAfter(key: string): number {
     const t = this.now();
     const list = this.recent(key, t);
-    if (list.length < this.opts.limit) return 0;
-    const oldest = list[list.length - this.opts.limit] ?? t;
-    return Math.max(1, this.opts.windowMs - (t - oldest));
+    if (list.length < this.limit) return 0;
+    const oldest = list[list.length - this.limit] ?? t;
+    return Math.max(1, this.windowMs - (t - oldest));
   }
 
   /** Record a hit. Returns a function that undoes it (used when funding fails). */
@@ -40,7 +52,7 @@ export class SlidingWindowLimiter {
     const list = this.recent(key, t);
     list.push(t);
     this.hits.set(key, list);
-    if (this.hits.size > (this.opts.maxKeys ?? 100_000)) this.prune(t);
+    if (this.hits.size > this.maxKeys) this.prune(t);
     return () => {
       const cur = this.hits.get(key);
       if (!cur) return;
