@@ -76,9 +76,9 @@ export default function Landing() {
             <a href="/app/docs">
               <span className="n">05</span>
               <span className="t" data-scr="">
-                Quick-start
+                Docs
               </span>
-              <span className="b">First chip in 5 minutes</span>
+              <span className="b">How the whole product works</span>
             </a>
           </li>
         </ol>
