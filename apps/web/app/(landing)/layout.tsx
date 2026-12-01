@@ -9,8 +9,15 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Tapebox: we take it to the fab.',
     description: 'A free X Layer sandbox for TapeOut builders. Your first chip in 60 seconds.',
+    images: [{ url: '/tapebox-logo-dark-bg.png', width: 2000, height: 480, alt: 'Tapebox' }],
   },
-  icons: { icon: '/favicon.svg' },
+  icons: {
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/tapebox-mark-dark.png', type: 'image/png', sizes: '1024x1024' },
+    ],
+    apple: '/tapebox-mark-dark.png',
+  },
 };
 
 export const viewport: Viewport = {
