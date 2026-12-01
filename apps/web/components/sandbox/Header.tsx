@@ -11,7 +11,7 @@ export const NAV = [
   { href: '/app/faucet', label: 'Faucet', blurb: 'Free NAND, LATCH and OKB' },
   { href: '/app/explorer', label: 'Explorer', blurb: 'Everything on the sandbox' },
   { href: '/app/reports', label: 'Reports', blurb: 'tapebox test results' },
-  { href: '/app/docs', label: 'Quick-start', blurb: 'First chip in 5 minutes' },
+  { href: '/app/docs', label: 'Docs', blurb: 'How the whole product works' },
 ] as const;
 
 function Burger({ open }: { open: boolean }) {

@@ -1,7 +1,8 @@
 'use client';
 
+import { loadPlayground, savePlayground } from '@/lib/playground/storage';
 import { type Bits, PRESETS, parse, simulate } from '@/lib/tnl';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Card, CardHead, cn } from '../sandbox/ui';
 import { CircuitDiagram } from './CircuitDiagram';
 import { NetlistEditor } from './NetlistEditor';
@@ -12,6 +13,20 @@ export function Playground() {
   const [source, setSource] = useState(PRESETS.halfAdder?.source ?? '');
   const [inputs, setInputs] = useState<Bits>({});
   const [tab, setTab] = useState<'chain' | 'table'>('chain');
+  // Restore the editor after mount (not in the initializer — that would mismatch the server render),
+  // then persist every change so a refresh or navigation away keeps the work in progress.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => {
+    const saved = loadPlayground();
+    if (saved) {
+      setSource(saved.source);
+      setInputs(saved.inputs);
+    }
+    setHydrated(true);
+  }, []);
+  useEffect(() => {
+    if (hydrated) savePlayground({ source, inputs });
+  }, [source, inputs, hydrated]);
   const netlist = useMemo(() => parse(source), [source]);
   const values = useMemo(() => {
     if (netlist.errors.length) return {};
