@@ -75,12 +75,14 @@ export function Header() {
           >
             <Burger open={open} />
           </button>
-          <a
-            href="/"
-            className="flex items-center gap-2 font-display text-xl uppercase tracking-wide"
-          >
-            <span className="inline-block h-3 w-3 rounded-sm bg-accent" />
-            Tapebox
+          <a href="/" className="flex items-center" aria-label="Tapebox home">
+            <img
+              src="/tapebox-logo-dark-bg.png"
+              alt="Tapebox"
+              width={100}
+              height={24}
+              className="h-6 w-auto"
+            />
           </a>
           <nav className="hidden gap-1 text-sm lg:flex">
             {NAV.map((n) => (

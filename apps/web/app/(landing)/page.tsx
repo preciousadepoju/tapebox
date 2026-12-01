@@ -21,8 +21,11 @@ export default function Landing() {
             <i />
           </button>
           <a className="logo" href="#top" aria-label="Tapebox home">
-            <b />
-            TAPEBOX
+            <img
+              src="/tapebox-logo-dark-bg.png"
+              alt="Tapebox"
+              style={{ height: 26, width: 'auto', display: 'block' }}
+            />
           </a>
         </div>
         <a className="pill" href="/app/playground">

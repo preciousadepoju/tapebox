@@ -6,7 +6,13 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Tapebox sandbox',
-  icons: { icon: '/favicon.svg' },
+  icons: {
+    icon: [
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/tapebox-mark-dark.png', type: 'image/png', sizes: '1024x1024' },
+    ],
+    apple: '/tapebox-mark-dark.png',
+  },
 };
 
 export const viewport: Viewport = { themeColor: '#060a07' };
