@@ -7,12 +7,17 @@ let limiters: { address: SlidingWindowLimiter; ip: SlidingWindowLimiter } | unde
 export const inFlight = new Set<string>();
 
 export function getLimiters() {
+  const c = faucetConfig();
   if (!limiters) {
-    const c = faucetConfig();
     limiters = {
       address: new SlidingWindowLimiter({ limit: c.addressLimit, windowMs: c.addressWindowMs }),
       ip: new SlidingWindowLimiter({ limit: c.ipLimit, windowMs: c.ipWindowMs }),
     };
+  } else {
+    // Re-apply current env limits so a changed FAUCET_* value is honored exactly (not the value
+    // frozen when the limiter was first built on a warm/hot-reloaded instance).
+    limiters.address.configure({ limit: c.addressLimit, windowMs: c.addressWindowMs });
+    limiters.ip.configure({ limit: c.ipLimit, windowMs: c.ipWindowMs });
   }
   return limiters;
 }
